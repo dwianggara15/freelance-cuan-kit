@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Game ID Checker & Official PPOB Webhook Kit</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container { max-width: 1080px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .badge {
+      background: #0c4a6e; color: var(--accent); padding: 4px 10px;
+      border-radius: 999px; font-size: 0.85rem; font-weight: 600;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px;
+    }
+    .card h2 { margin-top: 0; font-size: 1.1rem; color: var(--accent); }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select, button {
+      width: 100%; padding: 9px 11px; border-radius: 6px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text);
+      font-size: 0.95rem;
+    }
+    button {
+      margin-top: 14px; background: var(--accent); color: #0f172a;
+      font-weight: 700; border: none; cursor: pointer;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    pre {
+      background: #020617; border: 1px solid var(--border); border-radius: 6px;
+      padding: 12px; overflow-x: auto; font-size: 0.82rem; color: #cbd5e1;
+      max-height: 240px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 10px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); }
+    .status-PENDING { color: var(--warn); font-weight: 700; }
+    .status-SUCCESS { color: var(--ok); font-weight: 700; }
+    .status-FAILED { color: var(--err); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Game ID Checker & Official PPOB Webhook Kit</h1>
+        <small style="color: var(--muted)">Zero-dependency Python 3.12 demo — Region Mapper, Order Store &amp; HMAC Webhook Verifier</small>
+      </div>
+      <span class="badge" id="healthBadge">Checking server...</span>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>1. Check Game ID &amp; Region</h2>
+        <label for="gameSelect">Game</label>
+        <select id="gameSelect">
+          <option value="mlbb">Mobile Legends (mlbb)</option>
+          <option value="ff">Free Fire (ff)</option>
+          <option value="genshin">Genshin Impact (genshin)</option>
+          <option value="valorant">Valorant (valorant)</option>
+          <option value="pubgm">PUBG Mobile (pubgm)</option>
+        </select>
+        <label for="userIdInput">User ID / Riot ID</label>
+        <input id="userIdInput" value="123456789" />
+        <label for="zoneIdInput">Zone ID (MLBB only)</label>
+        <input id="zoneIdInput" value="2145" />
+        <button id="checkIdBtn">Check ID &amp; Region</button>
+        <pre id="checkIdOut">Ready.</pre>
+      </section>
+
+      <section class="card">
+        <h2>2. Create Simulated Top-Up Order</h2>
+        <label for="skuSelect">SKU</label>
+        <select id="skuSelect"></select>
+        <label for="orderUserInput">Target User ID</label>
+        <input id="orderUserInput" value="123456789" />
+        <label for="orderZoneInput">Target Zone ID</label>
+        <input id="orderZoneInput" value="2145" />
+        <button id="createOrderBtn">Submit Order (PENDING)</button>
+        <pre id="orderOut">Ready.</pre>
+      </section>
+
+      <section class="card">
+        <h2>3. HMAC Webhook Settlement Tester</h2>
+        <label for="whRefInput">Order Ref ID</label>
+        <input id="whRefInput" placeholder="ORD-..." />
+        <label for="whStatusSelect">Settlement Status</label>
+        <select id="whStatusSelect">
+          <option value="SUCCESS">SUCCESS</option>
+          <option value="FAILED">FAILED</option>
+        </select>
+        <label for="whSnInput">Serial Number (SN)</label>
+        <input id="whSnInput" value="SN-DEMO-998877" />
+        <button id="sendWebhookBtn">Sign &amp; Send HMAC Webhook</button>
+        <button id="sendInvalidWebhookBtn" class="secondary">Test Invalid Signature (401)</button>
+        <pre id="webhookOut">Ready.</pre>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top: 18px">
+      <h2>Live Orders &amp; Webhook Audit</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Ref ID</th><th>Game</th><th>Target</th><th>SKU</th><th>Price (IDR)</th><th>Status</th><th>SN</th>
+          </tr>
+        </thead>
+        <tbody id="ordersBody"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    const out = (id, data) => { document.getElementById(id).textContent = JSON.stringify(data, null, 2); };
+
+    async function refreshHealthAndCatalog() {
+      const h = await fetch("/health").then(r => r.json());
+      document.getElementById("healthBadge").textContent = `ONLINE · ${h.provider.toUpperCase()}`;
+      const cat = await fetch("/api/catalog").then(r => r.json());
+      const skuSelect = document.getElementById("skuSelect");
+      skuSelect.innerHTML = "";
+      for (const item of cat.items || []) {
+        const opt = document.createElement("option");
+        opt.value = item.sku;
+        opt.dataset.game = item.game;
+        opt.textContent = `${item.sku} — ${item.name} (Rp ${item.sell_price_idr.toLocaleString("id-ID")})`;
+        skuSelect.appendChild(opt);
+      }
+      await refreshOrders();
+    }
+
+    async function refreshOrders() {
+      const data = await fetch("/api/orders").then(r => r.json());
+      const tbody = document.getElementById("ordersBody");
+      tbody.innerHTML = "";
+      for (const o of data.orders || []) {
+        const tr = document.createElement("tr");
+        const target = o.zone_id ? `${o.user_id} (${o.zone_id})` : o.user_id;
+        const cells = [
+          { text: String(o.ref_id || "") },
+          { text: String(o.game || "") },
+          { text: String(target || "") },
+          { text: String(o.sku || "") },
+          { text: `Rp ${Number(o.amount_idr || 0).toLocaleString("id-ID")}` },
+          { text: String(o.status || ""), cls: `status-${String(o.status || "").replace(/[^A-Z_]/g, "")}` },
+          { text: String(o.sn || "-") },
+        ];
+        for (const c of cells) {
+          const td = document.createElement("td");
+          if (c.cls) td.className = c.cls;
+          td.textContent = c.text;
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+    }
+
+    document.getElementById("checkIdBtn").onclick = async () => {
+      const q = new URLSearchParams({
+        game: document.getElementById("gameSelect").value,
+        user_id: document.getElementById("userIdInput").value,
+        zone_id: document.getElementById("zoneIdInput").value,
+      });
+      const res = await fetch(`/api/check-id?${q.toString()}`).then(r => r.json());
+      out("checkIdOut", res);
+    };
+
+    document.getElementById("createOrderBtn").onclick = async () => {
+      const skuSelect = document.getElementById("skuSelect");
+      const selected = skuSelect.options[skuSelect.selectedIndex];
+      const payload = {
+        game: selected ? selected.dataset.game : "mlbb",
+        sku: skuSelect.value,
+        user_id: document.getElementById("orderUserInput").value,
+        zone_id: document.getElementById("orderZoneInput").value,
+      };
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }).then(r => r.json());
+      out("orderOut", res);
+      if (res.order && res.order.ref_id) {
+        document.getElementById("whRefInput").value = res.order.ref_id;
+      }
+      await refreshOrders();
+    };
+
+    async function dispatchWebhook(tamper) {
+      const payloadObj = {
+        event_id: `evt-${Date.now()}`,
+        ref_id: document.getElementById("whRefInput").value.trim(),
+        status: document.getElementById("whStatusSelect").value,
+        sn: document.getElementById("whSnInput").value.trim(),
+        message: "Settled via demo dashboard",
+      };
+      const rawBody = JSON.stringify(payloadObj);
+      const signed = await fetch("/api/webhooks/sign-demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: rawBody,
+      }).then(r => r.json());
+      if (!signed.ok) {
+        out("webhookOut", signed);
+        return;
+      }
+
+      const headers = {
+        "Content-Type": "application/json",
+        "X-Timestamp": signed.x_timestamp,
+        "X-Signature": tamper ? "sha256=deadbeef" : signed.x_signature,
+      };
+      const res = await fetch("/api/webhooks/payment", {
+        method: "POST",
+        headers,
+        body: rawBody,
+      }).then(r => r.json());
+      out("webhookOut", res);
+      await refreshOrders();
+    }
+
+    document.getElementById("sendWebhookBtn").onclick = () => dispatchWebhook(false);
+    document.getElementById("sendInvalidWebhookBtn").onclick = () => dispatchWebhook(true);
+
+    refreshHealthAndCatalog();
+  </script>
+</body>
+</html>
